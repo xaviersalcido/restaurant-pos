@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RestoPOS — Iniciar Sesión</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0f0f12; --surface: #18181f; --surface2: #22222d;
+      --border: #2e2e3d; --accent: #f97316; --accent2: #fb923c;
+      --accent-dim: rgba(249,115,22,.15); --text: #f0f0f5; --muted: #8888a0;
+      --radius: 10px; --radius-lg: 16px;
+      --font-head: 'Syne', sans-serif; --font-body: 'DM Sans', sans-serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font-body); background: var(--bg); color: var(--text);
+      min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      position: relative; overflow: hidden;
+    }
+    /* Animated background mesh */
+    .bg-mesh {
+      position: fixed; inset: 0; pointer-events: none; z-index: 0;
+      background:
+        radial-gradient(ellipse 60% 50% at 20% 20%, rgba(249,115,22,.1) 0%, transparent 60%),
+        radial-gradient(ellipse 40% 60% at 80% 80%, rgba(249,115,22,.06) 0%, transparent 60%);
+    }
+    .grid-lines {
+      position: fixed; inset: 0; pointer-events: none; z-index: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,.02) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,.02) 1px, transparent 1px);
+      background-size: 48px 48px;
+    }
+
+    .login-wrap {
+      position: relative; z-index: 10;
+      width: 90%; max-width: 420px;
+    }
+
+    .login-header { text-align: center; margin-bottom: 36px; }
+    .login-logo {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 60px; height: 60px; border-radius: 16px;
+      background: var(--accent-dim); border: 1px solid var(--accent);
+      font-size: 28px; margin-bottom: 14px;
+    }
+    .login-header h1 { font-family: var(--font-head); font-size: 28px; font-weight: 800; }
+    .login-header p  { color: var(--muted); font-size: 14px; margin-top: 4px; }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); padding: 32px;
+      box-shadow: 0 24px 60px rgba(0,0,0,.5);
+    }
+
+    .tabs { display: flex; gap: 0; margin-bottom: 28px; border-bottom: 1px solid var(--border); }
+    .tab {
+      flex: 1; padding: 10px; text-align: center; font-size: 14px; font-weight: 600;
+      font-family: var(--font-head); color: var(--muted); cursor: pointer;
+      border-bottom: 2px solid transparent; margin-bottom: -1px;
+      transition: all .2s;
+    }
+    .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+    .form-group { margin-bottom: 16px; }
+    .form-label { display: block; font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 6px; }
+    .form-control {
+      width: 100%; background: var(--surface2); border: 1px solid var(--border);
+      border-radius: var(--radius); color: var(--text); padding: 10px 14px;
+      font-family: var(--font-body); font-size: 14px; outline: none;
+      transition: border-color .2s, box-shadow .2s;
+    }
+    .form-control:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); }
+    .form-control::placeholder { color: var(--muted); }
+
+    .btn-submit {
+      width: 100%; padding: 12px; border: none; border-radius: var(--radius);
+      background: var(--accent); color: #fff; font-family: var(--font-head);
+      font-size: 15px; font-weight: 700; cursor: pointer; transition: background .2s;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .btn-submit:hover { background: var(--accent2); }
+    .btn-submit:disabled { opacity: .6; cursor: not-allowed; }
+
+    .error-msg {
+      background: rgba(239,68,68,.1); border: 1px solid rgba(239,68,68,.3);
+      color: #ef4444; border-radius: var(--radius); padding: 10px 14px;
+      font-size: 13px; margin-bottom: 16px; display: none;
+    }
+    .error-msg.show { display: block; }
+
+    .panel { display: none; } .panel.active { display: block; }
+
+    .divider { text-align: center; margin: 18px 0; color: var(--muted); font-size: 12px; position: relative; }
+    .divider::before { content: ''; position: absolute; top: 50%; left: 0; right: 0; height: 1px; background: var(--border); z-index: 0; }
+    .divider span { background: var(--surface); padding: 0 12px; position: relative; z-index: 1; }
+  </style>
+</head>
+<body>
+<div class="bg-mesh"></div>
+<div class="grid-lines"></div>
+
+<div class="login-wrap">
+  <div class="login-header">
+    <div class="login-logo">🍽</div>
+    <h1>RestoPOS</h1>
+    <p>Sistema de Punto de Venta</p>
+  </div>
+
+  <div class="card">
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab('login')">Iniciar Sesión</div>
+      <div class="tab" onclick="switchTab('register')">Registrarse</div>
+    </div>
+
+    <!-- LOGIN -->
+    <div class="panel active" id="panel-login">
+      <div class="error-msg" id="login-error"></div>
+      <div class="form-group">
+        <label class="form-label">Correo electrónico</label>
+        <input type="email" id="login-email" class="form-control" placeholder="admin@restaurante.com">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Contraseña</label>
+        <input type="password" id="login-pass" class="form-control" placeholder="••••••">
+      </div>
+      <button class="btn-submit" id="btn-login" onclick="doLogin()">
+        <span>Entrar</span>
+      </button>
+    </div>
+
+    <!-- REGISTER -->
+    <div class="panel" id="panel-register">
+      <div class="error-msg" id="reg-error"></div>
+      <div class="form-group">
+        <label class="form-label">Nombre completo</label>
+        <input type="text" id="reg-nombre" class="form-control" placeholder="Tu nombre">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Correo electrónico</label>
+        <input type="email" id="reg-email" class="form-control" placeholder="correo@restaurante.com">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Contraseña</label>
+        <input type="password" id="reg-pass" class="form-control" placeholder="Mínimo 6 caracteres">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Rol</label>
+        <select id="reg-rol" class="form-control">
+          <option value="cajero">Cajero</option>
+          <option value="mesero">Mesero</option>
+          <option value="admin">Administrador</option>
+        </select>
+      </div>
+      <button class="btn-submit" id="btn-register" onclick="doRegister()">Crear cuenta</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Redirect if already logged in
+  if (localStorage.getItem('pos_token')) window.location.href = '/dashboard';
+
+  function switchTab(tab) {
+    document.querySelectorAll('.tab').forEach((t, i) =>
+      t.classList.toggle('active', (i === 0) === (tab === 'login')));
+    document.getElementById('panel-login').classList.toggle('active', tab === 'login');
+    document.getElementById('panel-register').classList.toggle('active', tab === 'register');
+  }
+
+  function showError(id, msg) {
+    const el = document.getElementById(id);
+    el.textContent = msg; el.classList.add('show');
+  }
+  function hideError(id) { document.getElementById(id).classList.remove('show'); }
+
+  async function doLogin() {
+    hideError('login-error');
+    const email = document.getElementById('login-email').value.trim();
+    const pass  = document.getElementById('login-pass').value;
+    if (!email || !pass) return showError('login-error', 'Completa todos los campos');
+
+    const btn = document.getElementById('btn-login');
+    btn.disabled = true; btn.querySelector('span').textContent = 'Entrando…';
+
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password: pass }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Error');
+      localStorage.setItem('pos_token', data.access_token);
+      localStorage.setItem('pos_user', JSON.stringify(data.usuario));
+      window.location.href = '/dashboard';
+    } catch (e) {
+      showError('login-error', e.message);
+      btn.disabled = false; btn.querySelector('span').textContent = 'Entrar';
+    }
+  }
+
+  async function doRegister() {
+    hideError('reg-error');
+    const nombre = document.getElementById('reg-nombre').value.trim();
+    const email  = document.getElementById('reg-email').value.trim();
+    const pass   = document.getElementById('reg-pass').value;
+    const rol    = document.getElementById('reg-rol').value;
+    if (!nombre || !email || !pass) return showError('reg-error', 'Completa todos los campos');
+    if (pass.length < 6) return showError('reg-error', 'Contraseña mínimo 6 caracteres');
+
+    const btn = document.getElementById('btn-register');
+    btn.disabled = true; btn.textContent = 'Creando…';
+
+    try {
+      const res = await fetch('/api/auth/register', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nombre, email, password: pass, rol }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Error');
+      localStorage.setItem('pos_token', data.access_token);
+      localStorage.setItem('pos_user', JSON.stringify(data.usuario));
+      window.location.href = '/dashboard';
+    } catch (e) {
+      showError('reg-error', e.message);
+      btn.disabled = false; btn.textContent = 'Crear cuenta';
+    }
+  }
+
+  // Enter key support
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    if (document.getElementById('panel-login').classList.contains('active')) doLogin();
+    else doRegister();
+  });
+</script>
+</body>
+</html>

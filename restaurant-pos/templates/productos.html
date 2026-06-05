@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RestoPOS — Productos</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/pos.css">
+</head>
+<body>
+<div class="pos-shell">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-content">
+    <div class="topbar">
+      <span class="topbar-title">📦 Productos</span>
+      <div class="flex gap-2">
+        <div class="search-wrap" style="position:relative;">
+          <span class="search-icon" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);">
+            <svg width="13" height="13" fill="none" stroke="#8888a0" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          </span>
+          <input type="text" id="search" class="form-control" style="width:200px;padding-left:32px;" placeholder="Buscar…" oninput="filterProds()">
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="openNew()">+ Producto</button>
+      </div>
+    </div>
+
+    <div class="page-body">
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th>Nombre</th><th>Categoría</th><th>Precio</th>
+              <th>Stock</th><th>Estado</th><th>Acciones</th>
+            </tr></thead>
+            <tbody id="prod-tbody">
+              <tr><td colspan="6" style="text-align:center;color:var(--muted);padding:30px;">Cargando…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modal-prod">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="modal-title">Nuevo Producto</h3>
+      <button class="modal-close" onclick="closeModal('modal-prod')">✕</button>
+    </div>
+    <div class="form-row form-row-2">
+      <div class="form-group">
+        <label class="form-label">Nombre *</label>
+        <input id="f-nombre" type="text" class="form-control" placeholder="Ej: Tacos de Asada">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Precio *</label>
+        <input id="f-precio" type="number" class="form-control" placeholder="0.00" step="0.50" min="0">
+      </div>
+    </div>
+    <div class="form-row form-row-2">
+      <div class="form-group">
+        <label class="form-label">Categoría</label>
+        <select id="f-categoria" class="form-control">
+          <option value="Entrada">Entrada</option>
+          <option value="Plato Principal" selected>Plato Principal</option>
+          <option value="Postre">Postre</option>
+          <option value="Bebida">Bebida</option>
+          <option value="Otro">Otro</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Stock inicial</label>
+        <input id="f-stock" type="number" class="form-control" value="0" min="0">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Descripción</label>
+      <input id="f-desc" type="text" class="form-control" placeholder="Descripción breve (opcional)">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Código (SKU)</label>
+      <input id="f-codigo" type="text" class="form-control" placeholder="Opcional">
+    </div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:8px;">
+      <button class="btn btn-secondary" onclick="closeModal('modal-prod')">Cancelar</button>
+      <button class="btn btn-primary" id="btn-save" onclick="saveProd()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<script src="/static/js/pos.js"></script>
+<script>
+  requireAuth();
+  document.getElementById('sidebar').innerHTML = renderSidebar();
+  markActiveNav();
+
+  let allProds = []; let editId = null;
+
+  loadProds();
+
+  async function loadProds() {
+    try {
+      allProds = await API.get('/productos?activo=true');
+      renderTable(allProds);
+    } catch (e) { toast(e.message, 'error'); }
+  }
+
+  function filterProds() {
+    const q = document.getElementById('search').value.toLowerCase();
+    renderTable(q ? allProds.filter(p => p.nombre.toLowerCase().includes(q) || p.categoria.toLowerCase().includes(q)) : allProds);
+  }
+
+  function renderTable(prods) {
+    const tbody = document.getElementById('prod-tbody');
+    if (!prods.length) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:30px;">Sin productos</td></tr>';
+      return;
+    }
+    tbody.innerHTML = prods.map(p => `
+      <tr>
+        <td><strong>${p.nombre}</strong>${p.descripcion ? `<br><small class="text-muted">${p.descripcion}</small>` : ''}</td>
+        <td>${p.categoria}</td>
+        <td><strong>${currency(p.precio)}</strong></td>
+        <td>
+          <span class="badge ${p.stock === 0 ? 'badge-red' : p.stock <= 5 ? 'badge-orange' : 'badge-green'}">
+            ${p.stock} uds
+          </span>
+        </td>
+        <td><span class="badge ${p.activo ? 'badge-green' : 'badge-gray'}">${p.activo ? 'Activo' : 'Inactivo'}</span></td>
+        <td>
+          <div class="flex gap-2">
+            <button class="btn btn-sm btn-secondary" onclick="openEdit('${p.id}')">Editar</button>
+            <button class="btn btn-sm btn-danger" onclick="deleteProd('${p.id}','${p.nombre}')">Eliminar</button>
+          </div>
+        </td>
+      </tr>`).join('');
+  }
+
+  function openNew() {
+    editId = null;
+    document.getElementById('modal-title').textContent = 'Nuevo Producto';
+    ['f-nombre','f-precio','f-desc','f-codigo'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('f-stock').value = '0';
+    document.getElementById('f-categoria').value = 'Plato Principal';
+    openModal('modal-prod');
+  }
+
+  function openEdit(id) {
+    const p = allProds.find(x => x.id === id);
+    if (!p) return;
+    editId = id;
+    document.getElementById('modal-title').textContent = 'Editar Producto';
+    document.getElementById('f-nombre').value    = p.nombre;
+    document.getElementById('f-precio').value    = p.precio;
+    document.getElementById('f-stock').value     = p.stock;
+    document.getElementById('f-categoria').value = p.categoria;
+    document.getElementById('f-desc').value      = p.descripcion || '';
+    document.getElementById('f-codigo').value    = p.codigo || '';
+    openModal('modal-prod');
+  }
+
+  async function saveProd() {
+    const nombre    = document.getElementById('f-nombre').value.trim();
+    const precio    = parseFloat(document.getElementById('f-precio').value);
+    const stock     = parseInt(document.getElementById('f-stock').value) || 0;
+    const categoria = document.getElementById('f-categoria').value;
+    const descripcion = document.getElementById('f-desc').value.trim();
+    const codigo    = document.getElementById('f-codigo').value.trim();
+
+    if (!nombre)      return toast('El nombre es requerido', 'error');
+    if (!precio || precio <= 0) return toast('Ingresa un precio válido', 'error');
+
+    const btn = document.getElementById('btn-save');
+    btn.disabled = true; btn.textContent = 'Guardando…';
+
+    try {
+      const body = { nombre, precio, stock, categoria, descripcion: descripcion || null, codigo: codigo || null, activo: true };
+      if (editId) {
+        await API.put(`/productos/${editId}`, body);
+        toast('Producto actualizado', 'success');
+      } else {
+        await API.post('/productos', body);
+        toast('Producto creado', 'success');
+      }
+      closeModal('modal-prod');
+      await loadProds();
+    } catch (e) {
+      toast(e.message, 'error');
+    } finally {
+      btn.disabled = false; btn.textContent = 'Guardar';
+    }
+  }
+
+  async function deleteProd(id, nombre) {
+    if (!confirm(`¿Eliminar "${nombre}"? Esta acción no se puede deshacer.`)) return;
+    try {
+      await API.delete(`/productos/${id}`);
+      toast('Producto eliminado', 'success');
+      await loadProds();
+    } catch (e) { toast(e.message, 'error'); }
+  }
+</script>
+</body>
+</html>

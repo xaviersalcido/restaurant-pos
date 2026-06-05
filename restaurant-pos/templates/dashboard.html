@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RestoPOS — Dashboard</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/pos.css">
+  <style>
+    .dashboard-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .chart-bar { display: flex; flex-direction: column; gap: 6px; }
+    .chart-row { display: flex; align-items: center; gap: 10px; font-size: 12px; }
+    .chart-label { width: 130px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .chart-track { flex: 1; background: var(--surface2); border-radius: 99px; height: 8px; overflow: hidden; }
+    .chart-fill  { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 99px; transition: width .8s ease; }
+    .chart-val   { width: 50px; text-align: right; font-weight: 600; }
+    @media (max-width: 768px) { .dashboard-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<div class="pos-shell">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-content">
+    <div class="topbar">
+      <span class="topbar-title">📊 Dashboard</span>
+      <span class="text-muted text-sm" id="topbar-date"></span>
+    </div>
+
+    <div class="page-body">
+      <div class="stats-grid" id="stats-grid">
+        <div class="stat-card"><div class="stat-label">Ventas hoy</div><div class="stat-value orange" id="s-count">—</div></div>
+        <div class="stat-card"><div class="stat-label">Ingresos hoy</div><div class="stat-value green" id="s-total">—</div></div>
+        <div class="stat-card"><div class="stat-label">Ticket promedio</div><div class="stat-value" id="s-avg">—</div></div>
+        <div class="stat-card"><div class="stat-label">Productos activos</div><div class="stat-value orange" id="s-prods">—</div></div>
+      </div>
+
+      <div class="dashboard-grid">
+        <div class="card">
+          <div class="card-header"><h3>🏆 Top Productos (mes)</h3></div>
+          <div class="chart-bar" id="top-chart"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h3>📦 Inventario Bajo</h3></div>
+          <div id="inv-list"></div>
+        </div>
+
+        <div class="card" style="grid-column:1/-1;">
+          <div class="card-header">
+            <h3>📅 Ventas — últimos 7 días</h3>
+          </div>
+          <div id="daily-chart" style="display:flex;gap:8px;align-items:flex-end;height:140px;padding-top:10px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/static/js/pos.js"></script>
+<script>
+  requireAuth();
+  document.getElementById('sidebar').innerHTML = renderSidebar();
+  markActiveNav();
+  document.getElementById('topbar-date').textContent =
+    new Date().toLocaleDateString('es-MX', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+
+  (async () => {
+    const today = new Date();
+    const start = today.toISOString().slice(0, 10) + 'T00:00:00';
+    const end   = today.toISOString().slice(0, 10) + 'T23:59:59';
+
+    try {
+      // Today stats
+      const todayData = await API.get(`/reportes/resumen?fecha_inicio=${start}&fecha_fin=${end}`);
+      document.getElementById('s-count').textContent = todayData.resumen.count || '0';
+      document.getElementById('s-total').textContent = currency(todayData.resumen.total || 0);
+      document.getElementById('s-avg').textContent   = currency(todayData.resumen.promedio || 0);
+
+      // Product count
+      const prods = await API.get('/productos?activo=true');
+      document.getElementById('s-prods').textContent = prods.length;
+
+      // Month top products
+      const m0 = new Date(today.getFullYear(), today.getMonth(), 1).toISOString().slice(0,10) + 'T00:00:00';
+      const monthData = await API.get(`/reportes/resumen?fecha_inicio=${m0}`);
+
+      const topEl = document.getElementById('top-chart');
+      const top = monthData.top_productos.slice(0, 6);
+      if (top.length) {
+        const max = top[0].cantidad;
+        topEl.innerHTML = top.map(t => `
+          <div class="chart-row">
+            <span class="chart-label">${t.nombre}</span>
+            <div class="chart-track">
+              <div class="chart-fill" style="width:${Math.round(t.cantidad/max*100)}%"></div>
+            </div>
+            <span class="chart-val">${t.cantidad}</span>
+          </div>`).join('');
+      } else {
+        topEl.innerHTML = '<div class="text-muted text-sm">Sin datos este mes</div>';
+      }
+
+      // Inventory warnings
+      const invEl = document.getElementById('inv-list');
+      const low = monthData.inventario.filter(p => p.stock < 10).sort((a,b) => a.stock - b.stock).slice(0, 8);
+      if (low.length) {
+        invEl.innerHTML = low.map(p => `
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid rgba(46,46,61,.4);font-size:13px;">
+            <span>${p.nombre}</span>
+            <span class="badge ${p.stock === 0 ? 'badge-red' : p.stock <= 5 ? 'badge-orange' : 'badge-gray'}">
+              ${p.stock} uds
+            </span>
+          </div>`).join('');
+      } else {
+        invEl.innerHTML = '<div class="text-muted text-sm" style="padding:12px 0;">✅ Inventario en buen estado</div>';
+      }
+
+      // Last 7 days mini bar chart
+      const last7 = monthData.ventas_por_dia.slice(-7);
+      const dcEl  = document.getElementById('daily-chart');
+      if (last7.length) {
+        const maxT = Math.max(...last7.map(d => d.total));
+        dcEl.innerHTML = last7.map(d => `
+          <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;">
+            <div style="font-size:10px;color:var(--muted);">${currency(d.total).replace('$','')}</div>
+            <div style="width:100%;background:var(--accent);border-radius:4px 4px 0 0;
+                 height:${Math.max(8, Math.round(d.total/maxT*110))}px;opacity:.85;"></div>
+            <div style="font-size:10px;color:var(--muted);">${d.fecha.slice(5)}</div>
+          </div>`).join('');
+      } else {
+        dcEl.innerHTML = '<div class="text-muted text-sm" style="padding:20px;">Sin datos</div>';
+      }
+
+    } catch (e) { console.error(e); }
+  })();
+</script>
+</body>
+</html>
